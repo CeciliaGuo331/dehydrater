@@ -8,7 +8,7 @@
 | `dehydrated.md` | **脱水稿**：讲课全文精炼成书面文字，约为原文的四分之一 |
 | `raw.md` | **原始稿**：语音识别原文，每句带时间 |
 
-当前版本 v0.1 只提供命令行，介绍见 [docs/v0.1.md](docs/v0.1.md)，架构与后续计划见 [docs/design.md](docs/design.md)。
+当前版本 v0.2 只提供命令行；v0.1 的介绍见 [docs/v0.1.md](docs/v0.1.md)，v0.2 在此基础上支持任意长度的录音（自动切段识别），架构与后续计划见 [docs/design.md](docs/design.md)。
 
 ## 快速上手
 

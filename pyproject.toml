@@ -1,6 +1,6 @@
 [project]
 name = "dehydrater"
-version = "0.1.0"
+version = "0.2.0"
 description = "把课堂录像和课件脱水成逐字稿、通知清单和讲义"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
