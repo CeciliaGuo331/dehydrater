@@ -56,6 +56,10 @@ _DEFAULTS: dict[tuple[Task, Field], str] = {
 }
 
 
+TRANSCRIBE_MAX_MINUTES = "DEHYDRATER_TRANSCRIBE_MAX_MINUTES"
+"""语音识别单次提交的最长分钟数，超过就切段。不设置时用语音识别服务的默认上限。"""
+
+
 def env_name(task: Task, field: Field) -> str:
     return f"DEHYDRATER_{task.upper()}_{field.upper()}"
 
@@ -92,12 +96,17 @@ class Settings:
         self._layers += [(str(path), dotenv_values(path)) for path in env_files if path.is_file()]
 
     def lookup(self, task: Task, field: Field) -> Setting | None:
-        name = env_name(task, field)
+        if setting := self.lookup_name(env_name(task, field)):
+            return setting
+        if default := default_value(task, field):
+            return Setting(default, "默认值")
+        return None
+
+    def lookup_name(self, name: str) -> Setting | None:
+        """不属于某个任务三项设置的变量，例如 DEHYDRATER_TRANSCRIBE_MAX_MINUTES。没有默认值。"""
         for source, values in self._layers:
             if value := values.get(name):
                 return Setting(value, source)
-        if default := default_value(task, field):
-            return Setting(default, "默认值")
         return None
 
     def task(self, task: Task) -> TaskSettings:

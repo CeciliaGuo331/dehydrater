@@ -41,6 +41,26 @@ class AudioExtractor(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class AudioPiece:
+    path: Path
+    offset: Seconds
+    """这一段在原音频中的起始时间。"""
+    duration: Seconds
+
+
+class AudioSplitter(Protocol):
+    """把过长的音频切成几段，分别送去语音识别。"""
+
+    def energy_profile(self, audio: Path, frame_seconds: Seconds) -> list[float]:
+        """逐帧的短时能量（均方值），用来找静音处的切点。"""
+        ...
+
+    def cut(self, audio: Path, cuts: Sequence[Seconds], dest_dir: Path) -> list[AudioPiece]:
+        """在 cuts 处把音频切开，各段写入 dest_dir，按时间顺序返回。"""
+        ...
+
+
 class SlideReader(Protocol):
     def fingerprint(self) -> Fingerprint: ...
 
@@ -59,6 +79,10 @@ class Transcriber(Protocol):
 
     async def verify(self) -> None:
         """用最小的请求检查接入地址和 API Key 是否可用，不可用时抛出异常。"""
+        ...
+
+    def max_duration(self) -> Seconds | None:
+        """单次提交能处理的最长音频；为 None 时不限。更长的音频由流水线切段后分别提交。"""
         ...
 
     async def transcribe(self, audio: Path, hints: TranscriptionHints) -> Transcript: ...

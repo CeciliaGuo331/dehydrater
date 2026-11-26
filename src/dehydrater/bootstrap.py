@@ -13,7 +13,7 @@ from dehydrater.adapters.asr_volcengine import VolcengineTranscriber
 from dehydrater.adapters.audio_pyav import PyAVAudioExtractor
 from dehydrater.adapters.llm_openai_compat import OpenAICompatibleChatModel
 from dehydrater.adapters.slides_pymupdf import PyMuPDFSlideReader
-from dehydrater.config import Settings, Task, user_env_file
+from dehydrater.config import TRANSCRIBE_MAX_MINUTES, Settings, Task, user_env_file
 from dehydrater.pipeline.events import PipelineEvent
 from dehydrater.pipeline.lecture import LecturePipeline
 from dehydrater.pipeline.stage import Stage
@@ -47,7 +47,29 @@ def load_settings() -> Settings:
 
 def build_transcriber(settings: Settings) -> VolcengineTranscriber:
     task = settings.task(Task.TRANSCRIBE)
-    return VolcengineTranscriber(base_url=task.url, api_key=task.key, resource_id=task.model)
+    limit = transcribe_max_minutes(settings)
+    return VolcengineTranscriber(
+        base_url=task.url,
+        api_key=task.key,
+        resource_id=task.model,
+        max_duration=None if limit is None else limit * 60,
+    )
+
+
+def transcribe_max_minutes(settings: Settings) -> float | None:
+    setting = settings.lookup_name(TRANSCRIBE_MAX_MINUTES)
+    if setting is None:
+        return None
+    try:
+        minutes = float(setting.value)
+    except ValueError:
+        minutes = 0.0
+    if not minutes > 0:
+        raise ValueError(
+            f"{TRANSCRIBE_MAX_MINUTES} 应为正数（分钟），"
+            f"当前为 {setting.value!r}（{setting.source}）"
+        )
+    return minutes
 
 
 def build_chat_model(settings: Settings, task_name: Task) -> OpenAICompatibleChatModel:
@@ -80,7 +102,7 @@ def build_stages(settings: Settings) -> list[Stage]:
     return [
         ExtractAudioStage(PyAVAudioExtractor()),
         IngestSlidesStage(PyMuPDFSlideReader()),
-        TranscribeStage(build_transcriber(settings)),
+        TranscribeStage(build_transcriber(settings), PyAVAudioExtractor()),
         RenderRawStage(templates),
         DehydrateStage(build_chat_model(settings, Task.DEHYDRATE), prompts),
         RenderDehydratedStage(templates),

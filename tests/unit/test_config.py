@@ -29,3 +29,14 @@ def test_keys_have_no_default_and_empty_counts_as_missing(tmp_path: Path) -> Non
     settings = Settings({}, [env_file, tmp_path / "missing-file"])
 
     assert settings.missing() == [env_name(task, Field.KEY) for task in Task]
+
+
+def test_lookup_name_reads_variables_outside_tasks(tmp_path: Path) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("DEHYDRATER_TRANSCRIBE_MAX_MINUTES=45\n")
+
+    setting = Settings({}, [env_file]).lookup_name("DEHYDRATER_TRANSCRIBE_MAX_MINUTES")
+
+    assert setting is not None
+    assert setting.value == "45"
+    assert Settings({}, []).lookup_name("DEHYDRATER_TRANSCRIBE_MAX_MINUTES") is None

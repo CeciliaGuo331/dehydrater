@@ -8,6 +8,7 @@ result
 # 测试文件
 _test_data/
 _test_output/
+test
 
 # 密钥
 apikey.txt

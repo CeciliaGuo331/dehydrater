@@ -106,6 +106,7 @@ dependencies = [
     { name = "av" },
     { name = "httpx" },
     { name = "jinja2" },
+    { name = "numpy" },
     { name = "openai" },
     { name = "platformdirs" },
     { name = "prompt-toolkit" },
@@ -121,7 +122,6 @@ dependencies = [
 dev = [
     { name = "basedpyright" },
     { name = "import-linter" },
-    { name = "numpy" },
     { name = "pexpect" },
     { name = "pyte" },
     { name = "pytest" },
@@ -134,6 +134,7 @@ requires-dist = [
     { name = "av", specifier = ">=14" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "jinja2", specifier = ">=3.1" },
+    { name = "numpy", specifier = ">=2.3" },
     { name = "openai", specifier = ">=1.80" },
     { name = "platformdirs", specifier = ">=4.3" },
     { name = "prompt-toolkit", specifier = ">=3.0.53" },
@@ -149,7 +150,6 @@ requires-dist = [
 dev = [
     { name = "basedpyright", specifier = ">=1.29" },
     { name = "import-linter", specifier = ">=2.3" },
-    { name = "numpy", specifier = ">=2.5.4" },
     { name = "pexpect", specifier = ">=4.9.0" },
     { name = "pyte", specifier = ">=0.8.2" },
     { name = "pytest", specifier = ">=8.4" },

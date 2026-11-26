@@ -128,6 +128,23 @@ async def test_submit_is_retried_after_network_error(audio: Path) -> None:
     assert transcript.segments == _EXPECTED
 
 
+async def test_submit_is_retried_after_gateway_timeout(audio: Path) -> None:
+    server = _StandardServer(final=_respond("20000000", _OK_BODY))
+    submits: list[httpx.Request] = []
+
+    def gateway(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/submit"):
+            submits.append(request)
+            if len(submits) == 1:
+                return httpx.Response(504, text="Gateway Time-out")
+        return server(request)
+
+    transcript = await _transcriber(gateway).transcribe(audio, TranscriptionHints())
+
+    assert transcript.segments == _EXPECTED
+    assert len({r.headers["X-Api-Request-Id"] for r in submits}) == 2
+
+
 async def test_persistent_network_error_names_the_phase(audio: Path) -> None:
     def broken(_: httpx.Request) -> httpx.Response:
         raise httpx.ReadError("")

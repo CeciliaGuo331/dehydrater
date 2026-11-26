@@ -23,6 +23,9 @@ _STATUS_INVALID_KEY = "45000010"
 _SUPPORTED_FORMATS = frozenset({"mp3", "wav", "ogg"})
 _SUBMIT_ATTEMPTS = 3
 _QUERY_ATTEMPTS = 5
+# 网关拒收过大的请求体：38MB 能通过，57MB 在上传完的瞬间被断开（test/w8）。
+# 60 分钟的音频约 14MB，base64 后约 19MB，留有足够余量
+_DEFAULT_MAX_DURATION = 3600.0
 # 两小时的课 base64 后约 40MB：上行慢时上传要好几分钟，上传完后服务端也要较长时间才响应提交请求
 _TIMEOUT = httpx.Timeout(connect=10, write=900, read=900, pool=10)
 
@@ -75,6 +78,7 @@ class VolcengineTranscriber:
         poll_interval: float = 2.0,
         poll_timeout: float = 3600.0,
         retry_delay: float = 5.0,
+        max_duration: float | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
@@ -83,6 +87,8 @@ class VolcengineTranscriber:
         self._poll_interval = poll_interval
         self._poll_timeout = poll_timeout
         self._retry_delay = retry_delay
+        # 为 None 时用默认上限：火山对单次请求有大小限制，不能不限
+        self._max_duration = max_duration or _DEFAULT_MAX_DURATION
         self._transport = transport
 
     def fingerprint(self) -> Fingerprint:
@@ -91,6 +97,9 @@ class VolcengineTranscriber:
             "url": self._base_url,
             "resource_id": self._resource_id,
         }
+
+    def max_duration(self) -> float:
+        return self._max_duration
 
     async def verify(self) -> None:
         """查询一个不存在的任务：Key 无效时服务端会明确拒绝，有效时只报"任务不存在"。"""
@@ -151,6 +160,13 @@ class VolcengineTranscriber:
                 time.monotonic() - started,
                 _describe_response(submitted),
             )
+            if submitted.is_server_error and attempt < _SUBMIT_ATTEMPTS:
+                # 网关超时等：服务端偶尔要两分钟以上才响应提交，网关等不及就返回 504（test/w8）
+                logger.warning(
+                    "提交任务 %s 返回 HTTP %d，稍后重试", request_id, submitted.status_code
+                )
+                await asyncio.sleep(self._retry_delay * attempt)
+                continue
             _raise_unless(submitted, {_STATUS_OK})
             return request_id
         raise AssertionError("unreachable")

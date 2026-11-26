@@ -80,6 +80,8 @@ dehydrater setup
 
 变量名为 `DEHYDRATER_<任务>_URL`、`DEHYDRATER_<任务>_MODEL`、`DEHYDRATER_<任务>_KEY`，任务为 `TRANSCRIBE`、`DEHYDRATE`、`OUTLINE`、`WRITE_NOTES`。值为空等同于未设置。
 
+长录音会在静音处自动切成几段分别识别，时间戳照常连续，默认每段不超过 60 分钟。一般不需要调整；如果语音识别在上传完成的瞬间断开连接，可以用 `DEHYDRATER_TRANSCRIBE_MAX_MINUTES` 调小每段的长度（单位分钟）。
+
 ### 检查设置
 
 ```bash
