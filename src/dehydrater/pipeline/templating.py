@@ -2,9 +2,22 @@
 
 import hashlib
 
-from jinja2 import Environment, PackageLoader, StrictUndefined
+from jinja2 import Environment, PackageLoader, StrictUndefined, pass_context
+from jinja2.runtime import Context
 
-from dehydrater.domain.timecode import format_timecode
+from dehydrater.domain.base import Seconds
+from dehydrater.domain.lecture import Lecture
+from dehydrater.domain.timecode import Moment, format_moment, format_timecode
+
+
+@pass_context
+def _format_time(context: Context, value: Seconds | Moment, multi: bool | None = None) -> str:
+    if isinstance(value, Moment):
+        if multi is None:
+            lecture = context.get("lecture")
+            multi = isinstance(lecture, Lecture) and len(lecture.recordings) > 1
+        return format_moment(value, multi=multi)
+    return format_timecode(value)
 
 
 class TemplateSet:
@@ -18,7 +31,7 @@ class TemplateSet:
             lstrip_blocks=True,
             autoescape=False,
         )
-        self._env.filters["timecode"] = format_timecode
+        self._env.filters["timecode"] = _format_time  # pyright: ignore[reportArgumentType]
 
     def render(self, name: str, **variables: object) -> str:
         return self._env.get_template(name).render(**variables)

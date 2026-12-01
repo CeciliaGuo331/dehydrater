@@ -11,6 +11,8 @@ from dehydrater.adapters.asr_volcengine import (
     VolcengineAsrError,
     VolcengineTranscriber,
 )
+from dehydrater.domain.timecode import Moment
+from dehydrater.domain.timecode import Moment
 from dehydrater.domain.transcript import TranscriptSegment
 from dehydrater.ports import TranscriptionHints
 
@@ -25,8 +27,8 @@ _OK_BODY = {
     },
 }
 _EXPECTED = [
-    TranscriptSegment(start=0.0, end=1.705, text="这是 TLB，"),
-    TranscriptSegment(start=2.11, end=3.696, text="今日头条母公司。"),
+    TranscriptSegment(start=Moment(at=0.0), end=Moment(at=1.705), text="这是 TLB，"),
+    TranscriptSegment(start=Moment(at=2.11), end=Moment(at=3.696), text="今日头条母公司。"),
 ]
 
 type Handler = Callable[[httpx.Request], httpx.Response]

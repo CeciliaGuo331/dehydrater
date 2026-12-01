@@ -26,7 +26,7 @@ USAGE = """\
   [bold]dehydrater setup[/bold]     首次使用：设置各项服务的接入地址、模型和 API Key
   [bold]dehydrater[/bold]           开始整理一节课（交互式）
 
-整理时需要提供课堂名称、课堂资料（一个录音或录像，加上零到多个 PDF 课件）和输出路径。
+整理时需要提供课堂名称、课堂资料（一个或多个录音或录像，加上零到多个 PDF 课件）和输出路径。
 输出路径中会生成：
   notes.md        笔记：以课件为主线，融入老师的讲解
   dehydrated.md   脱水稿：精炼后的讲课全文
@@ -80,7 +80,7 @@ def process(
         typer.Option(
             "--input",
             "-i",
-            help="课堂资料，可重复：恰好一个录音或录像，零到多个 PDF 课件。",
+            help="课堂资料，可重复：一个或多个录音或录像（按上课顺序），零到多个 PDF 课件。",
         ),
     ],
     output: Annotated[Path, typer.Option("--output", "-o", help="输出目录。")],

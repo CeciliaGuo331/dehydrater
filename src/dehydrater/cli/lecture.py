@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Callable, Sequence
 from datetime import date
@@ -27,15 +28,17 @@ from dehydrater.service import (
     inspect_materials,
     lecture_report,
     plan_lecture,
+    reorder_recordings,
     run_lecture,
 )
 
 logger = logging.getLogger(__name__)
 
 _MATERIALS_HINT = (
-    "[dim]  录音或录像一个，PDF 课件零到多个，用空格分隔。\n"
+    "[dim]  录音或录像一个或多个（按上课顺序），PDF 课件零到多个，用空格分隔。\n"
     "  路径含空格时用引号括起来（把文件拖进终端会自动处理）；按 Tab 可补全路径。[/dim]"
 )
+_ORDER_SEP = re.compile(r"[\s,，]+")
 
 
 def interactive(ask: Ask = terminal_ask) -> None:
@@ -51,8 +54,11 @@ def interactive(ask: Ask = terminal_ask) -> None:
 
     plan = plan_lecture(title, materials, output)
     _show_plan(plan)
-    if not ask("确认开始？(Y/n)", default="y").lower().startswith("y"):
-        raise typer.Exit()
+    if len(plan.recordings) == 1:
+        if not ask("确认开始？(Y/n)", default="y").lower().startswith("y"):
+            raise typer.Exit()
+    else:
+        plan = _confirm_or_reorder(ask, plan)
     execute(plan, settings)
 
 
@@ -134,7 +140,13 @@ def _require_settings() -> Settings:
 def _show_plan(plan: LecturePlan) -> None:
     console.print()
     console.print(f"  课堂    {plan.title}")
-    console.print(f"  录音    {plan.recording.name}（{format_timecode(plan.duration)}）")
+    if len(plan.recordings) == 1:
+        rec = plan.recordings[0]
+        console.print(f"  录音    {rec.path.name}（{format_timecode(rec.duration)}）")
+    else:
+        for index, rec in enumerate(plan.recordings, start=1):
+            prefix = "  录音    " if index == 1 else "          "
+            console.print(f"{prefix}{index}. {rec.path.name}（{format_timecode(rec.duration)}）")
     for slides in plan.slides:
         console.print(f"  课件    {slides.name}")
     console.print(f"  日期    {plan.lecture_date}（{plan.date_source}）")
@@ -147,6 +159,29 @@ def _show_plan(plan: LecturePlan) -> None:
             "和三个 .md 文件。建议为每节课使用单独的目录。[/yellow]"
         )
     console.print()
+
+
+def _confirm_or_reorder(ask: Ask, plan: LecturePlan) -> LecturePlan:
+    while True:
+        answer = ask("确认开始？(Y/n，或输入新顺序如 2 1)", default="y").strip()
+        lower = answer.lower()
+        if lower in {"y", "yes"}:
+            return plan
+        if lower in {"n", "no"}:
+            raise typer.Exit()
+        try:
+            plan = reorder_recordings(plan, _parse_order(answer))
+        except PlanError as error:
+            console.print(f"[red]{error}[/red]")
+            continue
+        _show_plan(plan)
+
+
+def _parse_order(text: str) -> list[int]:
+    tokens = [token for token in _ORDER_SEP.split(text.strip()) if token]
+    if not tokens or not all(token.isdigit() for token in tokens):
+        raise PlanError("请输入 y 确认、n 取消，或用空格分隔的录音编号（如 2 1）")
+    return [int(token) for token in tokens]
 
 
 def _ask_valid[T](ask: Ask, label: str, parse: Callable[[str], T], *, paths: bool = False) -> T:

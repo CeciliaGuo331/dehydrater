@@ -56,25 +56,26 @@ ingest_slides ────────────────┴─► outline 
 
 ```text
 输出目录/
-├── lecture.toml        # 课堂名称、日期、录音与课件路径（用户可编辑）
+├── lecture.toml        # 课堂名称、日期、录音列表与课件路径（用户可编辑）
 ├── notes.md  dehydrated.md  raw.md
 └── cache/
-    ├── audio.mp3       # 提取的音频
     ├── dehydrater.log  # 这节课的整理日志
     ├── artifacts/      # 各阶段产物（JSON）
     ├── stages/         # 各阶段的缓存键、耗时、token 用量、录音时长
-    └── <阶段名>/       # 阶段自己的中间文件：dehydrate/chunks、write_notes/chapters
+    └── <阶段名>/       # 阶段自己的中间文件：extract_audio、transcribe、dehydrate、write_notes
 ```
 
 主要的数据模型（pydantic，见 `domain/`）：
 
 | 模型 | 内容 |
 | --- | --- |
-| `Lecture` | 标题、日期、录音和课件的路径（大小与修改时间参与缓存键） |
-| `Transcript` | 分句列表（起止时间、文字）；原始稿一句一项，脱水稿一段一项 |
+| `Lecture` | 标题、日期、录音列表（按上课顺序）和课件路径（大小与修改时间参与缓存键） |
+| `AudioSet` | 每个录音提取后的音频文件（原文件名、路径、SHA-256、时长） |
+| `Moment` | 课程时间点：录音编号（从 1 开始）与该录音内的秒数；单录音显示 `mm:ss`，多录音显示 `2 - 11:23` |
+| `Transcript` | 分句列表（起止 `Moment`、文字）；原始稿一句一项，脱水稿一段一项 |
 | `Deck` | 全部课件页：全局页码、所属文件、文件内页码、文字 |
 | `Outline` | 概览、章节（课件页码范围、讲课段落范围）、术语、通知 |
-| `LectureNotes` | 概览、章节（标题、课件位置、开始时间、Markdown 正文）、术语、通知 |
+| `LectureNotes` | 概览、章节（标题、课件位置、开始 `Moment`、Markdown 正文）、术语、通知 |
 
 ## 3. 关键设计取舍
 

@@ -24,10 +24,15 @@ class PlanError(ValueError):
 
 
 @dataclass(frozen=True)
-class Materials:
-    recording: Path
+class RecordingInfo:
+    path: Path
     duration: Seconds
     recorded_on: date | None
+
+
+@dataclass(frozen=True)
+class Materials:
+    recordings: list[RecordingInfo]
     slides: list[Path]
 
 
@@ -36,8 +41,7 @@ class LecturePlan:
     title: str
     lecture_date: date
     date_source: str
-    recording: Path
-    duration: Seconds
+    recordings: list[RecordingInfo]
     slides: list[Path]
     output: Path
     resumes: bool
@@ -47,9 +51,13 @@ class LecturePlan:
 
 
 def inspect_materials(paths: Sequence[Path]) -> Materials:
-    """区分录音和课件：PDF 是课件，其余必须是带音轨的音视频文件，且恰好一个。"""
+    """区分录音和课件：PDF 是课件，其余必须是带音轨的音视频文件，至少一个。
+
+    严格保留输入顺序，从不自行排序。
+    """
     probe = build_media_probe()
-    recordings: list[tuple[Path, Seconds, date | None]] = []
+    recordings: list[RecordingInfo] = []
+    seen_recordings: set[Path] = set()
     slides: list[Path] = []
     for path in paths:
         if not path.is_file():
@@ -57,17 +65,19 @@ def inspect_materials(paths: Sequence[Path]) -> Materials:
         if path.suffix.lower() == ".pdf":
             slides.append(path.resolve())
             continue
+        resolved = path.resolve()
+        if resolved in seen_recordings:
+            raise PlanError(f"录音文件重复：{path.name}")
         try:
             info = probe.probe(path)
         except NotAMediaFileError as error:
             raise PlanError(f"{error}。课堂资料只支持音视频文件和 PDF 课件") from error
         recorded_on = info.recorded_at.date() if info.recorded_at else None
-        recordings.append((path.resolve(), info.duration, recorded_on))
-    if len(recordings) != 1:
-        found = "、".join(path.name for path, _, _ in recordings) or "一个也没有"
-        raise PlanError(f"课堂资料中需要恰好一个录音或录像，现在是：{found}")
-    recording, duration, recorded_on = recordings[0]
-    return Materials(recording, duration, recorded_on, slides)
+        seen_recordings.add(resolved)
+        recordings.append(RecordingInfo(resolved, info.duration, recorded_on))
+    if not recordings:
+        raise PlanError("课堂资料中至少需要一个录音或录像")
+    return Materials(recordings, slides)
 
 
 def check_output(output: Path) -> None:
@@ -87,14 +97,36 @@ def plan_lecture(
         title=title,
         lecture_date=resolved_date,
         date_source=date_source,
-        recording=materials.recording,
-        duration=materials.duration,
-        slides=materials.slides,
+        recordings=list(materials.recordings),
+        slides=list(materials.slides),
         output=output.resolve(),
         resumes=(output / "lecture.toml").exists(),
         crowded=output.is_dir()
         and not (output / "lecture.toml").exists()
         and any(output.iterdir()),
+    )
+
+
+def reorder_recordings(plan: LecturePlan, order: Sequence[int]) -> LecturePlan:
+    """按用户给出的 1-based 编号重排录音顺序，例如 [2, 1]。"""
+    count = len(plan.recordings)
+    if sorted(order) != list(range(1, count + 1)):
+        example = " ".join(str(i) for i in range(count, 0, -1))
+        raise PlanError(f"请按新顺序输入 1 到 {count} 的全部编号，各出现一次（如 {example}）")
+    reordered = [plan.recordings[index - 1] for index in order]
+    if plan.date_source == "手动指定":
+        resolved_date, date_source = plan.lecture_date, plan.date_source
+    else:
+        resolved_date, date_source = _infer_date(Materials(reordered, plan.slides), None)
+    return LecturePlan(
+        title=plan.title,
+        lecture_date=resolved_date,
+        date_source=date_source,
+        recordings=reordered,
+        slides=plan.slides,
+        output=plan.output,
+        resumes=plan.resumes,
+        crowded=plan.crowded,
     )
 
 
@@ -110,7 +142,7 @@ async def run_lecture(
         plan.output,
         title=plan.title,
         lecture_date=plan.lecture_date,
-        recording=plan.recording,
+        recordings=[rec.path for rec in plan.recordings],
         slides=plan.slides,
     )
     pipeline = build_pipeline(workspace, settings, on_event)
@@ -187,8 +219,10 @@ async def verify_task(settings: Settings, task: Task) -> None:
 def _infer_date(materials: Materials, given: date | None) -> tuple[date, str]:
     if given:
         return given, "手动指定"
-    if from_name := date_in_filename(materials.recording.name):
-        return from_name, "取自文件名"
-    if materials.recorded_on:
-        return materials.recorded_on, "取自录制时间"
-    return date.fromtimestamp(materials.recording.stat().st_mtime), "取自文件修改时间"
+    for recording in materials.recordings:
+        if from_name := date_in_filename(recording.path.name):
+            return from_name, "取自文件名"
+    for recording in materials.recordings:
+        if recording.recorded_on:
+            return recording.recorded_on, "取自录制时间"
+    return date.fromtimestamp(materials.recordings[0].path.stat().st_mtime), "取自文件修改时间"

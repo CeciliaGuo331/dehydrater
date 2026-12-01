@@ -1,6 +1,10 @@
 # {{ lecture.title }} · 课堂笔记
 
 > {{ lecture.date }} · 以课件为主线、融入课堂讲解；`▶ 时间` 为对应的录音位置
+{% if recordings | length > 1 %}
+>
+> {% for rec in recordings %}录音 {{ loop.index }} = {{ rec.source }}（{{ rec.duration | timecode }}）{% if not loop.last %}，{% endif %}{% endfor %}
+{% endif %}
 
 ## 概览
 

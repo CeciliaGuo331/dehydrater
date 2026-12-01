@@ -27,7 +27,7 @@ def test_report_sums_stages_into_steps(tmp_path: Path) -> None:
     recording = tmp_path / "r.mp3"
     recording.write_bytes(b"")
     workspace = Workspace.prepare(
-        tmp_path / "out", title="t", lecture_date=date(2026, 9, 30), recording=recording
+        tmp_path / "out", title="t", lecture_date=date(2026, 9, 30), recordings=[recording]
     )
     _write_meta(workspace, "transcribe", audio=7200)
     _write_meta(workspace, "dehydrate", prompt=1000, completion=100)

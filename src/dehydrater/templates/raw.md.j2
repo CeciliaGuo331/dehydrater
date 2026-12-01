@@ -1,6 +1,10 @@
 # {{ lecture.title }} · 原始逐字稿
 
 > {{ lecture.date }} · 语音识别原文，未经处理
+{% if recordings | length > 1 %}
+>
+> {% for rec in recordings %}录音 {{ loop.index }} = {{ rec.source }}（{{ rec.duration | timecode }}）{% if not loop.last %}，{% endif %}{% endfor %}
+{% endif %}
 
 {% for segment in transcript.segments %}
 `{{ segment.start | timecode }}` {{ segment.text }}

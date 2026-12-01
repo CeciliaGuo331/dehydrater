@@ -75,9 +75,41 @@ def test_interactive_asks_until_answers_are_valid(
         "确认开始？(Y/n)",
     ]
     plan = planned[0]
-    assert (plan.title, plan.recording, plan.slides) == ("操作系统 第3讲", recording, [slides])
+    assert (plan.title, [r.path for r in plan.recordings], plan.slides) == (
+        "操作系统 第3讲",
+        [recording],
+        [slides],
+    )
     assert str(plan.lecture_date) == "2026-09-30"
     assert plan.output == tmp_path / "输出 目录"
+
+
+def test_interactive_supports_multiple_recordings_and_reordering(
+    settings: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.update(_COMPLETE)
+    rec_a = _tone(tmp_path / "上半节 2026-09-30.m4a")
+    rec_b = _tone(tmp_path / "下半节.m4a")
+    planned: list[LecturePlan] = []
+
+    def execute(plan: LecturePlan, _settings: Settings) -> None:
+        planned.append(plan)
+
+    monkeypatch.setattr(lecture, "execute", execute)
+    ask = ScriptedAsk(
+        "操作系统 第3讲",
+        f"'{rec_b}' '{rec_a}'",  # 初始顺序反了
+        str(tmp_path / "out"),
+        "3 1",  # 无效编号：重问
+        "2 1",  # 调整为 上半节、下半节
+        "",  # 回车确认
+    )
+
+    lecture.interactive(ask)
+
+    plan = planned[0]
+    assert [r.path for r in plan.recordings] == [rec_a, rec_b]
+    assert str(plan.lecture_date) == "2026-09-30"
 
 
 def test_setup_reuses_previous_key_and_writes_shell_profile(
@@ -112,7 +144,51 @@ def test_process_reports_invalid_materials(settings: dict[str, str], tmp_path: P
     )
 
     assert result.exit_code == 1
-    assert "恰好一个录音或录像" in result.output
+    assert "至少需要一个录音或录像" in result.output
+
+
+def test_process_preserves_multiple_recording_order(
+    settings: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.update(_COMPLETE)
+    rec_z = _tone(tmp_path / "z_first.m4a")
+    rec_a = _tone(tmp_path / "a_second.m4a")
+    planned: list[LecturePlan] = []
+
+    def execute(plan: LecturePlan, _settings: Settings, *, redo: str | None = None) -> None:
+        planned.append(plan)
+
+    monkeypatch.setattr(lecture, "execute", execute)
+    result = runner.invoke(
+        app,
+        [
+            "process",
+            "-n",
+            "第3讲",
+            "-i",
+            str(rec_z),
+            "-i",
+            str(rec_a),
+            "-o",
+            str(tmp_path / "out"),
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert [r.path for r in planned[0].recordings] == [rec_z, rec_a]
+
+
+def test_process_rejects_duplicate_recordings(settings: dict[str, str], tmp_path: Path) -> None:
+    settings.update(_COMPLETE)
+    rec = _tone(tmp_path / "r.m4a")
+
+    result = runner.invoke(
+        app,
+        ["process", "-n", "第3讲", "-i", str(rec), "-i", str(rec), "-o", str(tmp_path / "out")],
+    )
+
+    assert result.exit_code == 1
+    assert "重复" in result.output
 
 
 def _tone(path: Path) -> Path:

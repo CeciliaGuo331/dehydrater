@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Generic, TypeVar
 
 from dehydrater.domain.base import DomainModel
-from dehydrater.domain.lecture import AudioFile, Lecture
+from dehydrater.domain.lecture import AudioSet, Lecture
 from dehydrater.domain.notes import LectureNotes, Outline
 from dehydrater.domain.slides import Deck
 from dehydrater.domain.transcript import Transcript
@@ -21,7 +21,7 @@ class ArtifactKey(Generic[M_co]):  # noqa: UP046
 
 
 LECTURE = ArtifactKey("lecture", Lecture)
-AUDIO = ArtifactKey("audio", AudioFile)
+AUDIO = ArtifactKey("audio", AudioSet)
 DECK = ArtifactKey("deck", Deck)
 RAW_TRANSCRIPT = ArtifactKey("raw_transcript", Transcript)
 DEHYDRATED_TRANSCRIPT = ArtifactKey("dehydrated_transcript", Transcript)

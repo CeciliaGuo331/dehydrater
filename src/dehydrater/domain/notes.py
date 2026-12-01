@@ -1,4 +1,5 @@
-from dehydrater.domain.base import DomainModel, Seconds
+from dehydrater.domain.base import DomainModel
+from dehydrater.domain.timecode import Moment
 
 
 class ParagraphRange(DomainModel):
@@ -25,7 +26,7 @@ class Notice(DomainModel):
     """课堂上的通知：签到、考试、作业 DDL、调课等。"""
 
     text: str
-    at: Seconds
+    at: Moment
 
 
 class Outline(DomainModel):
@@ -41,7 +42,7 @@ class NoteChapter(DomainModel):
     title: str
     slides: str | None
     """对应课件位置的描述，例如"调度.pdf 第 3–5 页"；课件之外的内容为 None。"""
-    start: Seconds | None
+    start: Moment | None
     """该章讲解开始的时间；没有对应讲课内容时为 None。"""
     body: str
     """Markdown 正文，引用的讲课内容已替换为时间戳。"""

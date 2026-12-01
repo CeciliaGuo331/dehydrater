@@ -1,9 +1,10 @@
-from dehydrater.domain.base import DomainModel, Seconds
+from dehydrater.domain.base import DomainModel
+from dehydrater.domain.timecode import Moment
 
 
 class TranscriptSegment(DomainModel):
-    start: Seconds
-    end: Seconds
+    start: Moment
+    end: Moment
     text: str
 
 

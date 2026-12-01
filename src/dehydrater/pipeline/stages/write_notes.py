@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from dehydrater.domain.notes import LectureNotes, NoteChapter, OutlineChapter
 from dehydrater.domain.slides import Deck
-from dehydrater.domain.timecode import format_timecode
+from dehydrater.domain.timecode import format_moment
 from dehydrater.domain.transcript import Transcript, TranscriptSegment
 from dehydrater.pipeline.artifacts import DECK, DEHYDRATED_TRANSCRIPT, LECTURE, NOTES, OUTLINE
 from dehydrater.pipeline.memo import JsonMemo
@@ -46,9 +46,11 @@ class WriteNotesStage(Stage):
         return {**self._chat.fingerprint(), "prompts": self._prompts.digest(*_PROMPTS)}
 
     async def run(self, ctx: StageContext) -> None:
+        lecture = ctx.read(LECTURE)
         deck = ctx.read(DECK)
         transcript = ctx.read(DEHYDRATED_TRANSCRIPT)
         outline = ctx.read(OUTLINE)
+        multi = len(lecture.recordings) > 1
         memo = JsonMemo(ctx.files_dir / "chapters")
         done = 0
 
@@ -57,7 +59,7 @@ class WriteNotesStage(Stage):
             slides = deck.describe(*chapter.pages) if chapter.pages else None
             user_prompt = self._prompts.render(
                 "notes.user.j2",
-                lecture=ctx.read(LECTURE),
+                lecture=lecture,
                 chapter=chapter,
                 slides=slides,
                 pages=_pages_of(deck, chapter),
@@ -71,7 +73,7 @@ class WriteNotesStage(Stage):
             ctx.record_usage(usage)
             done += 1
             ctx.report_progress(done, len(outline.chapters))
-            return _to_chapter(chapter, slides, body.markdown, transcript)
+            return _to_chapter(chapter, slides, body.markdown, transcript, multi=multi)
 
         chapters = await asyncio.gather(*(write(chapter) for chapter in outline.chapters))
         ctx.write(
@@ -122,11 +124,18 @@ def _parse_body(text: str, paragraph_count: int) -> _Body:
 
 
 def _to_chapter(
-    chapter: OutlineChapter, slides: str | None, body: str, transcript: Transcript
+    chapter: OutlineChapter,
+    slides: str | None,
+    body: str,
+    transcript: Transcript,
+    *,
+    multi: bool,
 ) -> NoteChapter:
     def timestamps(run: re.Match[str]) -> str:
         indices = sorted({int(index) for index in _CITATION.findall(run.group())})
-        times = dict.fromkeys(format_timecode(transcript.segments[i].start) for i in indices)
+        times = dict.fromkeys(
+            format_moment(transcript.segments[i].start, multi=multi) for i in indices
+        )
         return f"`▶ {' · '.join(times)}`"
 
     starts = [transcript.segments[r.first].start for r in chapter.paragraphs]

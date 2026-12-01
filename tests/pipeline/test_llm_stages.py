@@ -9,6 +9,7 @@ import pytest
 from dehydrater.domain.lecture import Lecture, SourceFile
 from dehydrater.domain.notes import Outline, OutlineChapter, ParagraphRange
 from dehydrater.domain.slides import Deck, SlidePage
+from dehydrater.domain.timecode import Moment
 from dehydrater.domain.transcript import Transcript, TranscriptSegment
 from dehydrater.pipeline.artifacts import (
     DECK,
@@ -30,9 +31,9 @@ from ..fakes import ScriptedChat
 
 _RAW = Transcript(
     segments=[
-        TranscriptSegment(start=0.0, end=2.0, text="嗯，大家好。"),
-        TranscriptSegment(start=2.0, end=5.0, text="今天讲进程调度。"),
-        TranscriptSegment(start=5.0, end=9.0, text="那个，先讲 FCFS。"),
+        TranscriptSegment(start=Moment(at=0.0), end=Moment(at=2.0), text="嗯，大家好。"),
+        TranscriptSegment(start=Moment(at=2.0), end=Moment(at=5.0), text="今天讲进程调度。"),
+        TranscriptSegment(start=Moment(at=5.0), end=Moment(at=9.0), text="那个，先讲 FCFS。"),
     ]
 )
 _DEHYDRATE_REPLY = json.dumps(
@@ -46,7 +47,7 @@ def workspace(tmp_path: Path) -> Workspace:
     workspace = Workspace(tmp_path)
     store = ArtifactStore(workspace)
     recording = SourceFile(path=Path("r.mp3"), size=1, mtime_ns=1)
-    lecture = Lecture(title="进程调度", date=date(2026, 9, 30), recording=recording, slides=[])
+    lecture = Lecture(title="进程调度", date=date(2026, 9, 30), recordings=[recording], slides=[])
     store.write(LECTURE, lecture)
     store.write(RAW_TRANSCRIPT, _RAW)
     return workspace
@@ -59,7 +60,9 @@ async def test_dehydrate_takes_timestamps_from_source_segments(workspace: Worksp
 
     result = ArtifactStore(workspace).read(DEHYDRATED_TRANSCRIPT)
     assert result.segments == [
-        TranscriptSegment(start=2.0, end=9.0, text="今天讲进程调度，先讲 FCFS。")
+        TranscriptSegment(
+            start=Moment(at=2.0), end=Moment(at=9.0), text="今天讲进程调度，先讲 FCFS。"
+        )
     ]
     assert "[2] 那个，先讲 FCFS。" in chat.calls[0][1].content
 
@@ -134,7 +137,7 @@ async def test_outline_maps_pages_and_paragraphs(notes_workspace: Workspace) -> 
 
     outline = ArtifactStore(notes_workspace).read(OUTLINE)
     assert [c.pages for c in outline.chapters] == [None, (1, 2)]
-    assert outline.notices[0].at == 2.0
+    assert outline.notices[0].at == Moment(at=2.0)
     assert "=== 第 2 页（调度.pdf 第 2 页）===" in chat.calls[0][1].content
 
 
@@ -172,9 +175,59 @@ async def test_notes_replace_citations_with_timestamps(notes_workspace: Workspac
         "开场白`▶ 00:00`",
         "FCFS 按到达顺序调度`▶ 00:02 · 00:05`。",
     ]
-    assert notes.chapters[1].start == 2.0
+    assert notes.chapters[1].start == Moment(at=2.0)
     assert [c.slides for c in notes.chapters] == [None, "第 1–2 页"]
     assert chat.json_modes == [False, False]
+
+
+async def test_notes_format_multi_recording_citations(tmp_path: Path) -> None:
+    workspace = Workspace(tmp_path)
+    store = ArtifactStore(workspace)
+    store.write(
+        LECTURE,
+        Lecture(
+            title="进程调度",
+            date=date(2026, 9, 30),
+            recordings=[
+                SourceFile(path=Path("part1.mp3"), size=1, mtime_ns=1),
+                SourceFile(path=Path("part2.mp3"), size=1, mtime_ns=1),
+            ],
+            slides=[],
+        ),
+    )
+    store.write(DECK, _DECK)
+    store.write(
+        DEHYDRATED_TRANSCRIPT,
+        Transcript(
+            segments=[
+                TranscriptSegment(
+                    start=Moment(recording=1, at=0.0), end=Moment(recording=1, at=2.0), text="开场"
+                ),
+                TranscriptSegment(
+                    start=Moment(recording=1, at=2.0),
+                    end=Moment(recording=1, at=5.0),
+                    text="上半节",
+                ),
+                TranscriptSegment(
+                    start=Moment(recording=2, at=5.0),
+                    end=Moment(recording=2, at=9.0),
+                    text="下半节",
+                ),
+            ]
+        ),
+    )
+    store.write(OUTLINE, _outline())
+    chat = ScriptedChat("开场白[@0]", "跨节内容[@2][@1]。")
+    stage = WriteNotesStage(chat, TemplateSet("prompts"))
+
+    await Runner([stage], workspace, sources=[*_NOTES_SOURCES, OUTLINE]).run()
+
+    notes = store.read(NOTES)
+    assert [c.body for c in notes.chapters] == [
+        "开场白`▶ 1 - 00:00`",
+        "跨节内容`▶ 1 - 00:02 · 2 - 00:05`。",
+    ]
+    assert notes.chapters[1].start == Moment(recording=1, at=2.0)
 
 
 async def test_notes_reject_top_level_headings(notes_workspace: Workspace) -> None:

@@ -61,6 +61,10 @@ class Runner:
         self._on_event = on_event
 
     @property
+    def stages(self) -> tuple[Stage, ...]:
+        return self._stages
+
+    @property
     def stage_names(self) -> list[str]:
         return [stage.name for stage in self._stages]
 

@@ -94,6 +94,39 @@ def test_interactive_flow_until_confirmation(tmp_path: Path) -> None:
     assert not (tmp_path / "输出 目录").exists()
 
 
+def test_interactive_multi_recording_reorder(tmp_path: Path) -> None:
+    from ..adapters.test_audio_pyav import _write_tone  # pyright: ignore[reportPrivateUsage]
+
+    part1 = tmp_path / "上半节 2026-09-30.m4a"
+    part2 = tmp_path / "下半节.m4a"
+    _write_tone(part1, seconds=1.0)
+    _write_tone(part2, seconds=2.0)
+    keys = {
+        f"DEHYDRATER_{task}_KEY": "k"
+        for task in ("TRANSCRIBE", "DEHYDRATE", "OUTLINE", "WRITE_NOTES")
+    }
+    child = _spawn(tmp_path, keys)
+
+    child.expect("课堂名称")
+    child.sendline("操作系统 第3讲")
+    child.expect("课堂资料")
+    child.sendline(f"'{part2}' '{part1}'")
+    child.expect("输出路径")
+    child.sendline(str(tmp_path / "out"))
+    child.expect(r"1\. 下半节\.m4a")
+    child.expect(r"2\. 上半节 2026-09-30\.m4a")
+    child.expect("输入新顺序")
+    child.sendline("2 1")
+    child.expect(r"1\. 上半节 2026-09-30\.m4a")
+    child.expect(r"2\. 下半节\.m4a")
+    child.expect("输入新顺序")
+    child.sendline("n")
+    child.expect(pexpect.EOF)
+    child.close()
+
+    assert child.exitstatus == 0
+
+
 def test_setup_retry_question_stays_visible(tmp_path: Path) -> None:
     """验证失败后的"重新输入"提问必须停留在屏幕上。
 

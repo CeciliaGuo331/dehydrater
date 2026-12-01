@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 
 from dehydrater.pipeline.artifacts import LECTURE
 from dehydrater.pipeline.events import PipelineEvent
+from dehydrater.pipeline.migrate import migrate_workspace
 from dehydrater.pipeline.runner import Runner, StageStatus
 from dehydrater.pipeline.stage import Stage
 from dehydrater.pipeline.workspace import ArtifactStore, Workspace
@@ -28,5 +29,6 @@ class LecturePipeline:
         return self.runner.status()
 
     def _refresh_sources(self) -> None:
+        migrate_workspace(self._workspace, self.runner.stages)
         # 每次都重新读取 lecture.toml：用户可能改了它，或者替换了视频文件
         ArtifactStore(self._workspace).write(LECTURE, self._workspace.load_lecture())

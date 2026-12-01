@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 from pydantic import BaseModel
 
+from dehydrater.domain.timecode import Moment
 from dehydrater.domain.transcript import Transcript, TranscriptSegment
 from dehydrater.ports import Fingerprint, TranscriptionHints
 
@@ -290,8 +291,8 @@ def _to_transcript(response: httpx.Response) -> Transcript:
     return Transcript(
         segments=[
             TranscriptSegment(
-                start=utterance.start_time / 1000,
-                end=utterance.end_time / 1000,
+                start=Moment(at=utterance.start_time / 1000),
+                end=Moment(at=utterance.end_time / 1000),
                 text=utterance.text.strip(),
             )
             for utterance in result.utterances
