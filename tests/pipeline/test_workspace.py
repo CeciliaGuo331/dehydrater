@@ -2,6 +2,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+import tomli_w
 
 from dehydrater.pipeline.workspace import Workspace, WorkspaceError
 
@@ -79,7 +80,7 @@ def test_load_lecture_accepts_legacy_single_recording_manifest(
     root = tmp_path / "L03"
     root.mkdir()
     (root / "lecture.toml").write_text(
-        f'title = "旧课"\ndate = 2026-09-30\nrecording = "{recording}"\nslides = []\n',
+        tomli_w.dumps({"title": "旧课", "date": _DATE, "recording": str(recording), "slides": []}),
         encoding="utf-8",
     )
 

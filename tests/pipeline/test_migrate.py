@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+import tomli_w
+
 from dehydrater.domain.timecode import Moment
 from dehydrater.domain.transcript import Transcript, TranscriptSegment
 from dehydrater.pipeline.artifacts import (
@@ -119,7 +121,14 @@ def _create_legacy_workspace(tmp_path: Path, stages: Sequence[Stage]) -> tuple[W
     root = tmp_path / "out"
     root.mkdir()
     (root / "lecture.toml").write_text(
-        f'title = "进程调度"\ndate = 2026-09-30\nrecording = "{recording}"\nslides = []\n',
+        tomli_w.dumps(
+            {
+                "title": "进程调度",
+                "date": date(2026, 9, 30),
+                "recording": str(recording),
+                "slides": [],
+            }
+        ),
         encoding="utf-8",
     )
 

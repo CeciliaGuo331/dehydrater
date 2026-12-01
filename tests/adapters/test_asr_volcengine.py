@@ -12,7 +12,6 @@ from dehydrater.adapters.asr_volcengine import (
     VolcengineTranscriber,
 )
 from dehydrater.domain.timecode import Moment
-from dehydrater.domain.timecode import Moment
 from dehydrater.domain.transcript import TranscriptSegment
 from dehydrater.ports import TranscriptionHints
 
